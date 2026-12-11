@@ -18,7 +18,9 @@ package yasdb
 import "C"
 
 import (
+	"context"
 	"database/sql/driver"
+	"sync"
 	"unsafe"
 )
 
@@ -52,7 +54,8 @@ func SetDebugMode() {
 }
 
 type YasdbDriver struct {
-	conn *YasConn
+	connMu sync.RWMutex
+	conn   *YasConn
 }
 
 // Open returns a new connection to the database.
@@ -61,12 +64,89 @@ func (yasDriver *YasdbDriver) Open(dsnStr string) (driver.Conn, error) {
 	if err != nil {
 		return nil, err
 	}
-	yasDriver.conn = conn
+	yasDriver.setConn(conn)
 	return conn, nil
+}
+
+func (yasDriver *YasdbDriver) setConn(conn *YasConn) {
+	yasDriver.connMu.Lock()
+	yasDriver.conn = conn
+	yasDriver.connMu.Unlock()
+}
+
+// OpenConnector implements driver.DriverContext so that database/sql passes
+// the caller's context to Connect.
+// Note: the DSN is not validated here, keeping sql.Open's legacy lazy behavior
+// (parse errors surface at Connect/Ping time, not at sql.Open).
+func (yasDriver *YasdbDriver) OpenConnector(dsnStr string) (driver.Connector, error) {
+	return &yasConnector{dsn: dsnStr, driver: yasDriver}, nil
+}
+
+type yasConnector struct {
+	dsn    string
+	driver *YasdbDriver
+}
+
+func (c *yasConnector) Driver() driver.Driver {
+	return c.driver
+}
+
+// Connect establishes a connection honoring ctx. The underlying C connect
+// call cannot be interrupted, so it runs in a goroutine: on ctx cancellation
+// the caller returns immediately, and the goroutine closes the orphaned
+// connection once the C call finishes (bounded by the login_timeout DSN
+// parameter, or the client default of 300s).
+func (c *yasConnector) Connect(ctx context.Context) (driver.Conn, error) {
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	if ctx.Done() == nil {
+		conn, err := GenYasconn(c.dsn)
+		if err != nil {
+			return nil, err
+		}
+		c.driver.setConn(conn)
+		return conn, nil
+	}
+
+	type connResult struct {
+		conn *YasConn
+		err  error
+	}
+	ch := make(chan connResult)
+	go func() {
+		conn, err := GenYasconn(c.dsn)
+		if err != nil {
+			select {
+			case ch <- connResult{err: err}:
+			case <-ctx.Done():
+			}
+			return
+		}
+		select {
+		case ch <- connResult{conn: conn}:
+		case <-ctx.Done():
+			// Caller already returned; release the orphaned connection.
+			// Note: Close itself may block while the server is unresponsive.
+			_ = conn.Close()
+		}
+	}()
+	select {
+	case r := <-ch:
+		if r.err != nil {
+			return nil, r.err
+		}
+		c.driver.setConn(r.conn)
+		return r.conn, nil
+	case <-ctx.Done():
+		return nil, ctx.Err()
+	}
 }
 
 func (yasDriver *YasdbDriver) Conn() *YasConn {
 	// 需要实际连接才会有conn，仅Open时为nil
+	yasDriver.connMu.RLock()
+	defer yasDriver.connMu.RUnlock()
 	return yasDriver.conn
 }
 
@@ -145,6 +225,11 @@ func GenYasconn(dsnStr string) (*YasConn, error) {
 	}
 
 	if err := yasConn.setHeartbeatEnable(dsn.heartbeatEnable); err != nil {
+		_ = yasConn.Close()
+		return nil, err
+	}
+
+	if err := yasConn.setLoginTimeout(dsn.loginTimeout); err != nil {
 		_ = yasConn.Close()
 		return nil, err
 	}

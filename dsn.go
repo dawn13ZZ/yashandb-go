@@ -12,6 +12,7 @@ import (
 	"fmt"
 	"os"
 	"regexp"
+	"strconv"
 	"strings"
 )
 
@@ -30,6 +31,7 @@ const (
 	_CompatVector    = "compat_vector"
 	_CliPrepare      = "cli_prepare"
 	_SslRootCer      = "ssl_root_cer"
+	_LoginTimeout    = "login_timeout"
 
 	_DbTimestampFormat   = "timestamp_format"
 	_DbDateFormat        = "date_format"
@@ -75,6 +77,7 @@ type DataSourceName struct {
 	dsIntervalFormat  string
 	ymIntervalFormat  string
 	sslRootCer        string
+	loginTimeout      uint32
 }
 
 // ParseDSN parses a DataSourceName used to connect to YashanDB
@@ -207,6 +210,12 @@ func parseParams(dsn *DataSourceName, argStr string) error {
 			}
 		case _SslRootCer:
 			dsn.sslRootCer = strs[1]
+		case _LoginTimeout:
+			value, err := strconv.ParseUint(strs[1], 10, 32)
+			if err != nil || value == 0 {
+				return fmt.Errorf("invalid login_timeout %s, expect a positive integer (seconds)", strs[1])
+			}
+			dsn.loginTimeout = uint32(value)
 		case _DbDateFormat:
 			dsn.dateFormat = strs[1]
 		case _DbTimeFormat:
@@ -250,8 +259,11 @@ func isDsn(dsnStr string) bool {
 }
 
 func replaceSpecialChars(dsnStr string) string {
-	for k, v := range specialChars {
-		dsnStr = strings.ReplaceAll(dsnStr, escapeChar+k, v)
+	// 固定遍历顺序（而非 range specialChars）：替换目标相互重叠
+	// （如 `\\@` 同时含 `\\` 和 `\@`），必须先替换 `\\`，
+	// 否则转义反斜杠会被拆散、吞掉后续分隔符，导致偶发解析失败。
+	for _, k := range []string{`\`, `/`, `@`} {
+		dsnStr = strings.ReplaceAll(dsnStr, escapeChar+k, specialChars[k])
 	}
 	return dsnStr
 }

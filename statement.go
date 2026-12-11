@@ -155,7 +155,7 @@ func (stmt *YasStmt) query() (driver.Rows, error) {
 		return nil, stmt.ctx.Err()
 	}
 	var err error
-	if stmt.ctx == context.Background() {
+	if stmt.ctx.Done() == nil {
 		err = stmt.yacExecute()
 	} else {
 		done := make(chan struct{})
@@ -184,7 +184,7 @@ func (stmt *YasStmt) exec() (driver.Result, error) {
 	}
 
 	var err error
-	if stmt.ctx == context.Background() {
+	if stmt.ctx.Done() == nil {
 		err = stmt.yacExecute()
 	} else {
 		done := make(chan struct{})

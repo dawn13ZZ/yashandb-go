@@ -106,7 +106,20 @@ func (conn *YasConn) Ping(ctx context.Context) error {
 	if conn.Conn == nil {
 		return ErrNoConnect()
 	}
-	if err := yapiPing(conn.Conn, -1); err != nil {
+	// Pass the ctx deadline as the ping timeout in ms; -1 means no timeout.
+	// On clients older than 23.4.4 yacPingWithTimeout is unavailable and the
+	// call fails locally, keeping the legacy no-op behavior below.
+	timeout := C.int32_t(-1)
+	if deadline, ok := ctx.Deadline(); ok {
+		ms := time.Until(deadline).Milliseconds()
+		if ms <= 0 {
+			return context.DeadlineExceeded
+		}
+		if ms <= 1<<31-1 {
+			timeout = C.int32_t(ms)
+		}
+	}
+	if err := yapiPing(conn.Conn, timeout); err != nil {
 		// c driver is unsupport yacPingWithTimeout, support in 23.4.4
 		if isLoadSymbolErr(err) {
 			return nil
@@ -170,6 +183,29 @@ func (conn *YasConn) setHeartbeatEnable(enable bool) error {
 	var a C.bool = true
 	size := C.int32_t(unsafe.Sizeof(a))
 	if err := conn.yapiSetConnAttr(C.YAPI_ATTR_HEARTBEAT_ENABLED, unsafe.Pointer(&a), size); err != nil {
+		if !isUnknownAttributeIdErr(err) {
+			return err
+		}
+	}
+	return nil
+}
+
+// _DefaultLoginTimeoutSec is applied when the DSN omits login_timeout. The C
+// connect call is not interruptible, so Connect runs GenYasconn in a background
+// goroutine that can outlive ctx while holding a locked OS thread until the C
+// call returns. A modest driver-side default bounds that window instead of
+// relying on the client's 300s default.
+const _DefaultLoginTimeoutSec = uint32(60)
+
+// setLoginTimeout sets the login timeout in seconds (YAPI_ATTR_LOGIN_TIMEOUT).
+// A DSN that omits login_timeout uses _DefaultLoginTimeoutSec.
+func (conn *YasConn) setLoginTimeout(seconds uint32) error {
+	if seconds == 0 {
+		seconds = _DefaultLoginTimeoutSec
+	}
+	var t C.uint32_t = C.uint32_t(seconds)
+	size := C.int32_t(unsafe.Sizeof(t))
+	if err := conn.yapiSetConnAttr(C.YAPI_ATTR_LOGIN_TIMEOUT, unsafe.Pointer(&t), size); err != nil {
 		if !isUnknownAttributeIdErr(err) {
 			return err
 		}
@@ -658,7 +694,18 @@ func PrepareContext(conn *YasConn, ctx context.Context, query string) (*YasStmt,
 	queryP := C.CString(nQuery)
 	defer C.free(unsafe.Pointer(queryP))
 	sqlLength := C.int32_t(len(nQuery))
-	if err := yapiPrepare(conn.Conn, queryP, sqlLength, &stmt); err != nil {
+	// 服务端 prepare 是阻塞 C 调用，挂 cancel watcher 使 ctx 超时能打断它，
+	// 与 query()/exec() 的模式一致（上面的 cliPrepare 分支是纯本地分配，无需保护）
+	var err error
+	if ctx.Done() == nil {
+		err = yapiPrepare(conn.Conn, queryP, sqlLength, &stmt)
+	} else {
+		done := make(chan struct{})
+		go conn.handleYacCancel(ctx, done)
+		err = yapiPrepare(conn.Conn, queryP, sqlLength, &stmt)
+		close(done)
+	}
+	if err != nil {
 		return nil, err
 	}
 

@@ -86,6 +86,7 @@ user/password@host:port[?param1=value1&...]
 - `compat_vector` - 向量兼容模式（null/yashan/mysql）
 - `cli_prepare` - CLI prepare 模式
 - `ssl_root_cer` - SSL 根证书路径
+- `login_timeout` - 登录流程超时（秒，正整数；未设置时默认 60 秒）
 - `date_format`, `time_format`, `timestamp_format`, `timestamp_tz_format`, `ds_interval_format`, `ym_interval_format` - 日期/时间/间隔格式
 
 完整说明见 [DSNFormat.md](DSNFormat.md)。

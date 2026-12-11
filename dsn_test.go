@@ -469,6 +469,25 @@ func TestParseDsn(t *testing.T) {
 				cliPrepare:        true,
 			},
 		},
+		{
+			"sys/yasdb_123@127.0.0.1:1688?login_timeout=10",
+			&DataSourceName{
+				User:              "sys",
+				Password:          "yasdb_123",
+				Url:               "127.0.0.1:1688",
+				loginTimeout:      10,
+				dateFormat:        _DefaultDbDateFormat,
+				timeFormat:        _DefaultDbTimeFormat,
+				timestampFormat:   _DefaultDbTimestampFormat,
+				timestampTzFormat: _DefaultDbTimestampTzFormat,
+				dsIntervalFormat:  _DefaultDbDsIntervalFormat,
+				ymIntervalFormat:  _DefaultDbYmIntervalFormat,
+				cliPrepare:        true,
+			},
+		},
+		{"sys/yasdb_123@127.0.0.1:1688?login_timeout=abc", nil},
+		{"sys/yasdb_123@127.0.0.1:1688?login_timeout=0", nil},
+		{"sys/yasdb_123@127.0.0.1:1688?login_timeout=-1", nil},
 	}
 
 	for index, dt := range dsnTests {
