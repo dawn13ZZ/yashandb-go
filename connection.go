@@ -190,23 +190,20 @@ func (conn *YasConn) setHeartbeatEnable(enable bool) error {
 	return nil
 }
 
-// _DefaultLoginTimeoutSec is applied when the DSN omits login_timeout. The C
-// connect call is not interruptible, so Connect runs GenYasconn in a background
-// goroutine that can outlive ctx while holding a locked OS thread until the C
-// call returns. A modest driver-side default bounds that window instead of
-// relying on the client's 300s default.
-const _DefaultLoginTimeoutSec = uint32(60)
-
 // setLoginTimeout sets the login timeout in seconds (YAPI_ATTR_LOGIN_TIMEOUT).
-// A DSN that omits login_timeout uses _DefaultLoginTimeoutSec.
+// When the DSN omits login_timeout (seconds == 0), the attribute is left
+// unset and the client's own default applies.
 func (conn *YasConn) setLoginTimeout(seconds uint32) error {
 	if seconds == 0 {
-		seconds = _DefaultLoginTimeoutSec
+		return nil
 	}
 	var t C.uint32_t = C.uint32_t(seconds)
 	size := C.int32_t(unsafe.Sizeof(t))
 	if err := conn.yapiSetConnAttr(C.YAPI_ATTR_LOGIN_TIMEOUT, unsafe.Pointer(&t), size); err != nil {
-		if !isUnknownAttributeIdErr(err) {
+		// Older clients may not know the attribute (YAS-08028); some buggy
+		// versions misreport YAS-08004 (buffer size of attribute SSLROOTCER
+		// too small) when setting it. Tolerate both and continue.
+		if !isUnknownAttributeIdErr(err) && !isAttrBufferSizeTooSmallErr(err) {
 			return err
 		}
 	}
