@@ -16,8 +16,9 @@ import (
 )
 
 const (
-	_UnknownAttributeIdCode = "YAS-08028"
-	_LoadSymbolCode         = "YAS-20001"
+	_UnknownAttributeIdCode     = "YAS-08028"
+	_LoadSymbolCode             = "YAS-20001"
+	_AttrBufferSizeTooSmallCode = "YAS-08004"
 )
 
 type YasBaseError struct {
@@ -113,6 +114,13 @@ func isUnknownAttributeIdErr(err error) bool {
 		return false
 	}
 	return strings.Contains(err.Error(), _UnknownAttributeIdCode)
+}
+
+func isAttrBufferSizeTooSmallErr(err error) bool {
+	if err == nil {
+		return false
+	}
+	return strings.Contains(err.Error(), _AttrBufferSizeTooSmallCode)
 }
 
 func isLoadSymbolErr(err error) bool {

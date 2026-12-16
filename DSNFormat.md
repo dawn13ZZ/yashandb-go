@@ -34,7 +34,7 @@
 | `compat_vector`       | 向量兼容模式，可选 `null`/`yashan`/`mysql`                                                 | 未设置                          |
 | `cli_prepare`         | CLI prepare 模式：开启时 SELECT/DML 本地建句柄、执行时直发 SQL；关闭时走服务端 prepare。兼容旧写法 `cliprepare` | `true`                          |
 | `ssl_root_cer`        | SSL 根证书路径                                                                           | 未设置                          |
-| `login_timeout`       | 登录流程超时时间，单位秒，正整数                                                         | `60`                             |
+| `login_timeout`       | 登录流程超时时间，单位秒，正整数                                                         | 未设置（使用客户端默认超时）     |
 | `ukey_name`           | UKey 认证用户名（与 `ukey_pin` 一起附加到连接 URL）                                        | 未设置                          |
 | `ukey_pin`            | UKey 认证 PIN                                                                            | 未设置                          |
 | `date_format`         | DATE 类型格式                                                                            | `yyyy-mm-dd`                    |
