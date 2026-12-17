@@ -384,7 +384,7 @@ func TestTimestampInout(t *testing.T) {
 
 	closeDebugSession(debugsession)
 
-	expectedTime, _ := time.Parse("2006-01-02 15:04:05", "2023-10-01 12:34:56")
+	expectedTime, _ := time.ParseInLocation("2006-01-02 15:04:05", "2023-10-01 12:34:56", time.Local)
 	expect := expectedTime.UnixNano()
 	actual := timestamp.UnixNano()
 	assert := assert.NewAssert(t)

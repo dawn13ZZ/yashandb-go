@@ -90,12 +90,12 @@ func TestTimestamp(t *testing.T) {
 
 func testTimestamp(t *sqlTest) {
 	// TIMESTAMP；取值范围：1-1-1 00:00:00.000000 ~ 9999-12-31 23:59:59.999999；精度: 微秒
+	// TIMESTAMP 存墙上时间字面量，读回按本地时区解释，因此用例统一传入 Local 时间
 	si := sqlGenInfo{}
 	t.sqlGenInfo = &si
-	t1, _ := time.Parse(_TimestampForamt, "0001-01-01 00:00:00.000000")
-	t2, _ := time.Parse(_TimestampForamt, "9999-12-31 23:59:59.999999")
+	t1, _ := time.ParseInLocation(_TimestampForamt, "0001-01-01 00:00:00.000000", time.Local)
+	t2, _ := time.ParseInLocation(_TimestampForamt, "9999-12-31 23:59:59.999999", time.Local)
 	t3 := time.Unix(0, time.Now().UnixMilli()*1000)
-	t3utc := time.Date(t3.Year(), t3.Month(), t3.Day(), t3.Hour(), t3.Minute(), t3.Second(), t3.Nanosecond(), time.UTC)
 	si = sqlGenInfo{
 		tableName: "test_timestamp",
 		columnNameType: [][2]string{
@@ -110,7 +110,7 @@ func testTimestamp(t *sqlTest) {
 		queryResult: [][]interface{}{
 			{int32(1), t1},
 			{int32(2), t2},
-			{int32(3), t3utc},
+			{int32(3), t3},
 		},
 	}
 	t.genTableTest()
