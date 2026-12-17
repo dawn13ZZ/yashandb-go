@@ -457,7 +457,9 @@ func (conn *YasConn) yapiTimestampToTime(dateTime *C.YapiTimestamp, zone bool) (
 	}
 
 	if !zone {
-		aTime := time.Date(int(year), time.Month(month), int(day), int(hour), int(minute), int(second), microToNano(fraction), time.UTC)
+		// TIMESTAMP 无时区，库里存的是绑定时的墙上时间字面量，读回按本地时区解释。
+		// 调用方应传入本地时间；若传入其它时区（如 UTC）的值，读回时刻会偏移相应时差。
+		aTime := time.Date(int(year), time.Month(month), int(day), int(hour), int(minute), int(second), microToNano(fraction), time.Local)
 		return &aTime, nil
 	}
 

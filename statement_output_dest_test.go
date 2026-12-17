@@ -29,7 +29,7 @@ func testOutputBindByDestReturningInto(t *sqlTest) {
 		inC1 = int64(9223372036854775807)
 		inC2 = float64(3.14159265358979)
 		inC3 = "hello yashandb"
-		inC4 = time.Date(2024, 6, 15, 10, 30, 45, 0, time.UTC)
+		inC4 = time.Date(2024, 6, 15, 10, 30, 45, 0, time.Local) // TIMESTAMP 按本地时区往返
 		inC5 = true
 	)
 
@@ -222,9 +222,9 @@ func testOutputBindByDestTimestampValues(t *sqlTest) {
 		name string
 		val  time.Time
 	}{
-		{"normal", time.Date(2024, 6, 15, 10, 30, 45, 0, time.UTC)},
-		{"epoch", time.Date(1970, 1, 1, 0, 0, 0, 0, time.UTC)},
-		{"future", time.Date(2099, 12, 31, 23, 59, 59, 0, time.UTC)},
+		{"normal", time.Date(2024, 6, 15, 10, 30, 45, 0, time.Local)},
+		{"epoch", time.Date(1970, 1, 1, 0, 0, 0, 0, time.Local)},
+		{"future", time.Date(2099, 12, 31, 23, 59, 59, 0, time.Local)},
 	}
 
 	for _, c := range cases {
@@ -367,7 +367,7 @@ func testOutputBindByDestProcedureTimestamp(t *sqlTest) {
 		sql.Out{Dest: &outTs},
 	)
 
-	expected, _ := time.Parse("2006-01-02 15:04:05", "2024-12-25 08:30:00")
+	expected, _ := time.ParseInLocation("2006-01-02 15:04:05", "2024-12-25 08:30:00", time.Local)
 	if outTs.Unix() != expected.Unix() {
 		t.Fatalf("timestamp: got %v, want %v", outTs, expected)
 	}
@@ -396,7 +396,7 @@ func testOutputBindByDestProcedureTimestampInout(t *sqlTest) {
 		sql.Out{Dest: &ioTs, In: true},
 	)
 
-	expected, _ := time.Parse("2006-01-02 15:04:05", "2025-01-01 00:00:00")
+	expected, _ := time.ParseInLocation("2006-01-02 15:04:05", "2025-01-01 00:00:00", time.Local)
 	if ioTs.Unix() != expected.Unix() {
 		t.Fatalf("timestamp inout: got %v, want %v", ioTs, expected)
 	}
