@@ -32,6 +32,7 @@ const (
 	_CliPrepare      = "cli_prepare"
 	_SslRootCer      = "ssl_root_cer"
 	_LoginTimeout    = "login_timeout"
+	_Timezone        = "timezone"
 
 	_DbTimestampFormat   = "timestamp_format"
 	_DbDateFormat        = "date_format"
@@ -78,6 +79,7 @@ type DataSourceName struct {
 	ymIntervalFormat  string
 	sslRootCer        string
 	loginTimeout      uint32
+	timezone          string
 }
 
 // ParseDSN parses a DataSourceName used to connect to YashanDB
@@ -175,6 +177,8 @@ func parseParams(dsn *DataSourceName, argStr string) error {
 		if len(strs) < 2 {
 			return ErrDsnNoStandard(argStr)
 		}
+		// 参数值中被 DSN 转义的 /、\、@ 需要还原（如 timezone=Asia\/Shanghai）
+		strs[1] = recoverySpecialChars(strs[1])
 		switch strings.ToLower(strs[0]) {
 		case _Autocommit:
 			value := strings.ToLower(strs[1])
@@ -216,6 +220,12 @@ func parseParams(dsn *DataSourceName, argStr string) error {
 				return fmt.Errorf("invalid login_timeout %s, expect a positive integer (seconds)", strs[1])
 			}
 			dsn.loginTimeout = uint32(value)
+		case _Timezone:
+			tz, err := normalizeTimeZoneParam(strs[1])
+			if err != nil {
+				return err
+			}
+			dsn.timezone = tz
 		case _DbDateFormat:
 			dsn.dateFormat = strs[1]
 		case _DbTimeFormat:

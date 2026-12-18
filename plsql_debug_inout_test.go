@@ -325,7 +325,7 @@ func TestDateInout(t *testing.T) {
 
 	closeDebugSession(debugsession)
 
-	expectedTime, _ := time.Parse("2006-01-02", "2023-10-01")
+	expectedTime, _ := time.ParseInLocation("2006-01-02", "2023-10-01", time.Local)
 	expect := expectedTime.UnixNano()
 	actual := timestamp.UnixNano()
 	assert := assert.NewAssert(t)
@@ -1388,9 +1388,9 @@ func TestDebugOutCursorFetch(t *testing.T) {
 	}
 
 	expected := [][]driver.Value{
-		{int32(100), "Steven", "King", int32(24000), time.Date(2003, 6, 17, 0, 0, 0, 0, time.UTC)},
-		{int32(101), "Neena", "Kochhar", int32(17000), time.Date(2005, 9, 21, 0, 0, 0, 0, time.UTC)},
-		{int32(102), "Lex", "De Haan", int32(17000), time.Date(2001, 1, 13, 0, 0, 0, 0, time.UTC)},
+		{int32(100), "Steven", "King", int32(24000), time.Date(2003, 6, 17, 0, 0, 0, 0, time.Local)},
+		{int32(101), "Neena", "Kochhar", int32(17000), time.Date(2005, 9, 21, 0, 0, 0, 0, time.Local)},
+		{int32(102), "Lex", "De Haan", int32(17000), time.Date(2001, 1, 13, 0, 0, 0, 0, time.Local)},
 	}
 
 	if !reflect.DeepEqual(data, expected) {

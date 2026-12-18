@@ -1070,7 +1070,9 @@ func (stmt *YasStmt) getBindValueDest() error {
 			case C.YAPI_TYPE_DATE:
 				bindDest, _ := dest.getTimeBindDest()
 				date := yacPointerToInt64(bind.value)
-				*bindDest = time.Unix(0, date*1e3).UTC()
+				// Unix(...).UTC() 仅用于从 C 库微秒编码还原墙上时间字段，读回时区由连接配置决定
+				tmpDate := time.Unix(0, date*1e3).UTC()
+				*bindDest = time.Date(tmpDate.Year(), tmpDate.Month(), tmpDate.Day(), tmpDate.Hour(), tmpDate.Minute(), tmpDate.Second(), tmpDate.Nanosecond(), stmt.Conn.readTimeZone())
 			case C.YAPI_TYPE_TIMESTAMP, C.YAPI_TYPE_TIMESTAMP_TZ, C.YAPI_TYPE_TIMESTAMP_LTZ:
 				zone := false
 				if dest.yacType != C.YAPI_TYPE_TIMESTAMP {

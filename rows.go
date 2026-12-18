@@ -256,8 +256,9 @@ func (r *YasRows) getValues() (*[]driver.Value, error) {
 		case C.YAPI_TYPE_DOUBLE:
 			value = (*(*float64)(row.Data))
 		case C.YAPI_TYPE_DATE:
+			// UnixMicro(...).UTC() 仅用于从 C 库微秒编码还原墙上时间字段，读回时区由连接配置决定
 			tmpDate := time.UnixMicro(*(*int64)(row.Data)).UTC()
-			value = time.Date(tmpDate.Year(), tmpDate.Month(), tmpDate.Day(), tmpDate.Hour(), tmpDate.Minute(), tmpDate.Second(), 0, time.UTC)
+			value = time.Date(tmpDate.Year(), tmpDate.Month(), tmpDate.Day(), tmpDate.Hour(), tmpDate.Minute(), tmpDate.Second(), 0, r.stmt.Conn.readTimeZone())
 		case C.YAPI_TYPE_TIMESTAMP:
 			ts := (*C.YapiTimestamp)(row.Data)
 			t, err := r.stmt.Conn.yapiTimestampToTime(ts, false)
@@ -267,10 +268,10 @@ func (r *YasRows) getValues() (*[]driver.Value, error) {
 			value = *t
 		case C.YAPI_TYPE_SHORTDATE:
 			tmpDate := time.UnixMicro(*(*int64)(row.Data)).UTC()
-			value = time.Date(tmpDate.Year(), tmpDate.Month(), tmpDate.Day(), 0, 0, 0, 0, time.UTC)
+			value = time.Date(tmpDate.Year(), tmpDate.Month(), tmpDate.Day(), 0, 0, 0, 0, r.stmt.Conn.readTimeZone())
 		case C.YAPI_TYPE_SHORTTIME:
 			tmpDate := time.UnixMicro(*(*int64)(row.Data)).UTC()
-			value = time.Date(0, 1, 1, tmpDate.Hour(), tmpDate.Minute(), tmpDate.Second(), tmpDate.Nanosecond(), time.UTC)
+			value = time.Date(0, 1, 1, tmpDate.Hour(), tmpDate.Minute(), tmpDate.Second(), tmpDate.Nanosecond(), r.stmt.Conn.readTimeZone())
 		case C.YAPI_TYPE_TIMESTAMP_LTZ:
 			ts := (*C.YapiTimestamp)(row.Data)
 			t, err := r.stmt.Conn.yapiTimestampToTime(ts, true)

@@ -18,13 +18,14 @@ func TestDate(t *testing.T) {
 
 func testDate(t *sqlTest) {
 	// DATE；取值范围：0001-01-01 00:00:00 ~ 9999-12-31 23:59:59；精度:秒
+	// DATE 存墙上时间字面量，读回按连接时区（默认 time.Local）解释，因此用例统一传入 Local 时间
 	si := sqlGenInfo{}
 	t.sqlGenInfo = &si
-	t1 := time.Date(1, 1, 1, 0, 0, 0, 0, time.UTC)
-	t2 := time.Date(9999, 12, 31, 23, 59, 59, 0, time.UTC)
+	t1 := time.Date(1, 1, 1, 0, 0, 0, 0, time.Local)
+	t2 := time.Date(9999, 12, 31, 23, 59, 59, 0, time.Local)
 	t3 := time.Unix(time.Now().Unix(), 0)
-	t3utc := time.Date(t3.Year(), t3.Month(), t3.Day(), t3.Hour(), t3.Minute(), t3.Second(), 0, time.UTC)
-	t4, _ := time.Parse(_DateFormat, "0001-01-01 00:00:00")
+	t3local := time.Date(t3.Year(), t3.Month(), t3.Day(), t3.Hour(), t3.Minute(), t3.Second(), 0, time.Local)
+	t4, _ := time.ParseInLocation(_DateFormat, "0001-01-01 00:00:00", time.Local)
 	si = sqlGenInfo{
 		tableName: "test_date",
 		columnNameType: [][2]string{
@@ -40,7 +41,7 @@ func testDate(t *sqlTest) {
 		queryResult: [][]interface{}{
 			{int32(1), t1},
 			{int32(2), t2},
-			{int32(3), t3utc},
+			{int32(3), t3local},
 			{int32(4), t4},
 		},
 	}
@@ -56,11 +57,12 @@ func TestTime(t *testing.T) {
 
 func testTime(t *sqlTest) {
 	// TIME；取值范围：00:00:00.000000 ~ 23:59:59.999999；精度: 微秒
+	// TIME 存墙上时间字面量，读回按连接时区（默认 time.Local）解释
 	si := sqlGenInfo{}
 	t.sqlGenInfo = &si
-	t1, _ := time.Parse(_TimeFormat, "00:00:00.000000")
-	t2, _ := time.Parse(_TimeFormat, "23:59:59.999999")
-	t3, _ := time.Parse(_TimeFormat, "12:01:10.121212")
+	t1, _ := time.ParseInLocation(_TimeFormat, "00:00:00.000000", time.Local)
+	t2, _ := time.ParseInLocation(_TimeFormat, "23:59:59.999999", time.Local)
+	t3, _ := time.ParseInLocation(_TimeFormat, "12:01:10.121212", time.Local)
 	si = sqlGenInfo{
 		tableName: "test_time",
 		columnNameType: [][2]string{

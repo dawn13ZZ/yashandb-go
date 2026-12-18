@@ -72,7 +72,7 @@ func testBindOutputParam(t *sqlTest) {
 		c1  = 1
 		c2  = 2.2
 		c3  = 3.3
-		c4  = time.Date(2022, 10, 8, 01, 01, 0, 0, time.UTC)
+		c4  = time.Date(2022, 10, 8, 01, 01, 0, 0, time.Local)                     // DATE 按连接时区（默认本地）往返
 		c5  = time.Date(2022, 10, 8, 01, 01, 0, 0, time.Local).AddDate(-1, -1, -1) // TIMESTAMP 按本地时区往返
 		c6  = "你好，YashanDB！"
 		c7  = strings.Repeat("c", 20)

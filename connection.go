@@ -54,7 +54,16 @@ type YasConn struct {
 	dsIntervalFormat  string
 	ymIntervalFormat  string
 	compatVector      CompatVector
+	timezone          *time.Location // 读回无时区日期时间类型（DATE/TIME/SHORTDATE/TIMESTAMP）使用的时区，缺省 time.Local
 	mu                sync.Mutex
+}
+
+// readTimeZone 返回读回无时区日期时间类型使用的时区，未配置时回退进程本地时区。
+func (conn *YasConn) readTimeZone() *time.Location {
+	if conn == nil || conn.timezone == nil {
+		return time.Local
+	}
+	return conn.timezone
 }
 
 func (conn *YasConn) Prepare(query string) (driver.Stmt, error) {
@@ -457,9 +466,9 @@ func (conn *YasConn) yapiTimestampToTime(dateTime *C.YapiTimestamp, zone bool) (
 	}
 
 	if !zone {
-		// TIMESTAMP 无时区，库里存的是绑定时的墙上时间字面量，读回按本地时区解释。
-		// 调用方应传入本地时间；若传入其它时区（如 UTC）的值，读回时刻会偏移相应时差。
-		aTime := time.Date(int(year), time.Month(month), int(day), int(hour), int(minute), int(second), microToNano(fraction), time.Local)
+		// TIMESTAMP 无时区，库里存的是绑定时的墙上时间字面量，读回按连接配置的时区解释（默认本地时区）。
+		// 调用方应传入该时区的时间；若传入其它时区（如 UTC）的值，读回时刻会偏移相应时差。
+		aTime := time.Date(int(year), time.Month(month), int(day), int(hour), int(minute), int(second), microToNano(fraction), conn.readTimeZone())
 		return &aTime, nil
 	}
 

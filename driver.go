@@ -156,6 +156,12 @@ func GenYasconn(dsnStr string) (*YasConn, error) {
 		return nil, err
 	}
 
+	// 读回无时区日期时间类型使用的时区，默认 time.Local（纯客户端行为）
+	timezone, err := parseTimeZoneLocation(dsn.timezone)
+	if err != nil {
+		return nil, err
+	}
+
 	var env *C.YapiEnv
 	if err := yapiAllocEnv(&env); err != nil {
 		return nil, err
@@ -212,6 +218,7 @@ func GenYasconn(dsnStr string) (*YasConn, error) {
 		dsIntervalFormat:  dsn.dsIntervalFormat,
 		ymIntervalFormat:  dsn.ymIntervalFormat,
 		compatVector:      dsn.compatVector,
+		timezone:          timezone,
 	}
 
 	if err := yasConn.setCompatVector(dsn.compatVector); err != nil {
